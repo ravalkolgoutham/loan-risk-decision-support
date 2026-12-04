@@ -1,39 +1,39 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <!-- Page metadata, Google Fonts (Poppins & Nunito), and stylesheet -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Imperial — Loan Officer Workspace</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231b365d'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='Georgia,serif' fill='%23ffffff'%3EI%3C/text%3E%3C/svg%3E">
+  <title>Two-Stage Loan Eligibility &amp; Repayment Risk Decision Support System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
+<!-- Single-line top header with problem statement title and navigation -->
 <header class="topbar">
   <div class="topbar-inner">
-    <div class="brand">
-      <strong>Imperial — Loan Officer Workspace</strong>
-      <small>Two-Stage Credit Underwriting Portal</small>
-    </div>
+    <h1 class="header-title">Two-Stage Loan Eligibility &amp; Repayment Risk Decision Support System</h1>
 
-    <nav aria-label="Workspace Sections">
-      <button type="button" class="nav-btn active" data-view="desk">Borrower Desk</button>
-      <button type="button" class="nav-btn" data-view="tools">What-If &amp; Compare</button>
-      <button type="button" class="nav-btn" data-view="summary">Portfolio Summary</button>
-      <button type="button" class="nav-btn" data-view="checks">Policy &amp; Fairness</button>
-    </nav>
-
-    <div class="topbar-actions">
+    <div class="topbar-controls">
+      <nav aria-label="Workspace Sections">
+        <button type="button" class="nav-btn active" data-view="desk">Borrower Desk</button>
+        <button type="button" class="nav-btn" data-view="tools">What-If &amp; Compare</button>
+        <button type="button" class="nav-btn" data-view="summary">Portfolio Summary</button>
+        <button type="button" class="nav-btn" data-view="checks">Policy &amp; Fairness</button>
+      </nav>
       <span class="status-pill" id="mode" aria-live="polite">Checking server...</span>
-      <button type="button" class="btn primary" id="openSlip">+ New Borrower</button>
     </div>
   </div>
 </header>
 
+<!-- Alert banner shown only when MySQL or backend is offline -->
 <div class="notice-banner" id="mysqlBanner" style="display:none" role="alert">
   <div class="notice-inner">
     <span id="mysqlErrorText">MySQL is not connected. Using temporary session records.</span>
-    <div>
+    <div class="notice-actions">
       <button type="button" class="btn small" id="retryMysqlBtn">Retry MySQL</button>
       <button type="button" class="btn small" id="dismissMysqlBtn">Dismiss</button>
     </div>
@@ -42,25 +42,141 @@
 
 <main class="container">
 
-  <!-- View 1: Borrower Desk -->
+  <!-- View 1: Borrower Desk (One card for Borrower Form + One card for Result, plus saved ledger) -->
   <section class="view active" id="v-desk">
-    <div class="box">
-      <h2>Filter by Occupation</h2>
-      <div class="pill-row" id="stack"></div>
+
+    <!-- Side-by-side Borrower Form card and Decision Result card -->
+    <div class="grid-2">
+
+      <!-- Card 1: Borrower Input Form -->
+      <div class="card" id="slip">
+        <div class="card-head">
+          <h2 id="slipTitle">Borrower Details</h2>
+          <button type="button" class="btn small" id="openSlip">Reset Form</button>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="fName">Borrower Name *</label>
+            <input type="text" id="fName" placeholder="e.g. Jordan Patel">
+            <small class="error-text" id="nameHint"></small>
+          </div>
+          <div class="field">
+            <label for="fPhone">Phone Number</label>
+            <input type="text" id="fPhone" placeholder="e.g. 555-0148">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="fOcc">Occupation</label>
+            <select id="fOcc">
+              <option value="Teacher">Teacher</option>
+              <option value="Engineer">Engineer</option>
+              <option value="Nurse">Nurse</option>
+              <option value="Shop Owner">Shop Owner</option>
+              <option value="Driver">Driver</option>
+              <option value="Farmer">Farmer</option>
+              <option value="Management">Management</option>
+              <option value="Finance_Sales">Finance &amp; Sales</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fState">State</label>
+            <select id="fState">
+              <option>CA</option><option>NY</option><option>TX</option><option>FL</option>
+              <option>IL</option><option>NJ</option><option>PA</option><option>OH</option>
+              <option>GA</option><option>VA</option><option>WA</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fLoan">Loan Amount: <strong id="oLoan">$12,000</strong></label>
+          <input type="range" id="fLoan" min="1000" max="40000" step="500" value="12000">
+        </div>
+
+        <div class="field">
+          <label for="fFico">Credit Score (FICO): <strong id="oFico">690</strong></label>
+          <input type="range" id="fFico" min="580" max="850" step="5" value="690">
+        </div>
+
+        <div class="field">
+          <label for="fDti">Debt-to-Income (DTI): <strong id="oDti">20%</strong></label>
+          <input type="range" id="fDti" min="0" max="50" step="1" value="20">
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="fInc">Annual Income ($)</label>
+            <input type="number" id="fInc" min="1000" step="1000" value="65000">
+          </div>
+          <div class="field">
+            <label for="fRevol">Revolving Balance ($)</label>
+            <input type="number" id="fRevol" min="0" step="500" value="12000">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="fGrade">Loan Grade</label>
+            <select id="fGrade">
+              <option>A</option><option selected>B</option><option>C</option><option>D</option><option>E</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fHome">Home Ownership</label>
+            <select id="fHome">
+              <option>RENT</option><option>MORTGAGE</option><option>OWN</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="fPurpose">Loan Purpose</label>
+            <select id="fPurpose">
+              <option value="debt_consolidation">Debt Consolidation</option>
+              <option value="credit_card">Credit Card</option>
+              <option value="home_improvement">Home Improvement</option>
+              <option value="small_business">Small Business</option>
+              <option value="major_purchase">Major Purchase</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fEmp">Years Employed</label>
+            <input type="number" id="fEmp" min="0" max="40" value="4">
+          </div>
+        </div>
+
+        <button type="button" class="btn primary full-btn" id="go">Check Decision &amp; Save Borrower</button>
+      </div>
+
+      <!-- Card 2: Decision Result Card (Visible without scrolling) -->
+      <div class="card" id="detail" aria-live="polite">
+        <div class="card-head">
+          <h2>Decision Result</h2>
+        </div>
+        <p class="muted">Submit the borrower form or click a saved borrower below to view the decision.</p>
+      </div>
+
     </div>
 
-    <div class="box">
-      <div class="box-head">
+    <!-- Saved Borrowers Table with Occupation & Decision Filters -->
+    <div class="card">
+      <div class="card-head">
         <div>
-          <h2 id="dTitle">All Borrowers</h2>
-          <p class="muted" id="dSub">Select a borrower row to view details and review notes.</p>
+          <h2 id="dTitle">Saved Borrowers</h2>
+          <p class="muted" id="dSub">Click any borrower row to load their result above.</p>
         </div>
-        <div>
+        <div class="search-box-wrap">
           <label for="searchBox">Search Borrowers</label>
           <input type="text" id="searchBox" placeholder="Search name or phone...">
         </div>
       </div>
 
+      <div class="pill-row" id="stack"></div>
       <div class="pill-row" id="statusChips"></div>
 
       <div class="table-wrap">
@@ -68,15 +184,14 @@
       </div>
     </div>
 
-    <div class="box" id="detail" style="display:none" aria-live="polite"></div>
   </section>
 
-  <!-- View 2: What-If & Compare -->
+  <!-- View 2: What-If Risk Calculator & Borrower Comparison -->
   <section class="view" id="v-tools">
     <div class="grid-2">
-      <div class="box">
+      <div class="card">
         <h2>What-If Risk Calculator</h2>
-        <p class="muted">Test loan scenarios without saving to the database.</p>
+        <p class="muted">Test loan numbers without saving to the database.</p>
 
         <div class="form-row">
           <div class="field">
@@ -108,7 +223,7 @@
           <input type="range" id="wiLoan" min="1000" max="40000" step="500" value="15000">
         </div>
         <div class="field">
-          <label for="wiFico">FICO Credit Score: <strong id="wiFicoOut">700</strong></label>
+          <label for="wiFico">Credit Score (FICO): <strong id="wiFicoOut">700</strong></label>
           <input type="range" id="wiFico" min="580" max="850" step="5" value="700">
         </div>
         <div class="field">
@@ -124,7 +239,7 @@
         <div class="info-box" id="wiResult" aria-live="polite">Adjust values and click Run Estimate.</div>
       </div>
 
-      <div class="box">
+      <div class="card">
         <h2>Borrower Comparison</h2>
         <p class="muted">Compare two borrower files side by side.</p>
         <div class="form-row">
@@ -149,16 +264,16 @@
     <div class="kpi-grid" id="cards"></div>
 
     <div class="grid-3">
-      <div class="box">
-        <h3>Loan Decisions</h3>
+      <div class="card">
+        <h2>Loan Decisions</h2>
         <div id="chDecision"></div>
       </div>
-      <div class="box">
-        <h3>Risk Distribution</h3>
+      <div class="card">
+        <h2>Risk Distribution</h2>
         <div id="chRisk"></div>
       </div>
-      <div class="box">
-        <h3>Borrowers by Occupation</h3>
+      <div class="card">
+        <h2>Borrowers by Occupation</h2>
         <div id="chOcc"></div>
       </div>
     </div>
@@ -167,7 +282,7 @@
   <!-- View 4: Policy & Fairness -->
   <section class="view" id="v-checks">
     <div class="grid-2">
-      <div class="box">
+      <div class="card">
         <h2>Cost-Optimal Approval Cutoff</h2>
         <div class="field">
           <label for="costRatio">False-Approval Penalty Ratio: <strong id="costRatioOut">5 : 1</strong></label>
@@ -176,8 +291,8 @@
         <div id="thr">Loading threshold summary...</div>
       </div>
 
-      <div class="box">
-        <div class="box-head">
+      <div class="card">
+        <div class="card-head">
           <h2>Subgroup Fairness Audit</h2>
           <div>
             <label for="fairGroupSelect">Group By</label>
@@ -194,7 +309,7 @@
       </div>
     </div>
 
-    <div class="box">
+    <div class="card">
       <h2>Global Model Drivers</h2>
       <p class="muted">Top global features influencing Stage 2 repayment risk across the portfolio.</p>
       <div id="driversList">Loading drivers...</div>
@@ -203,122 +318,10 @@
 
 </main>
 
-<footer class="footer">
-  <div class="footer-inner">
-    <span>Imperial Loan Officer Workspace — Two-Stage Credit Underwriting Support</span>
-    <span>Borrower name and phone are stored for officer lookup only and are never sent to ML models.</span>
-  </div>
-</footer>
-
-<!-- New / Edit Borrower Form Panel -->
-<div class="overlay" id="veil" style="display:none"></div>
-<aside class="modal-panel" id="slip" style="display:none" aria-label="Borrower Intake Form">
-  <div class="box-head">
-    <h2 id="slipTitle">New Borrower</h2>
-    <button type="button" class="btn small" id="closeSlip">Close</button>
-  </div>
-  <p class="muted">Name and phone are stored for officer lookup only and never sent to ML models.</p>
-
-  <div class="form-row">
-    <div class="field">
-      <label for="fName">Borrower Name *</label>
-      <input type="text" id="fName" placeholder="e.g. Jordan Patel">
-      <small class="error-text" id="nameHint"></small>
-    </div>
-    <div class="field">
-      <label for="fPhone">Phone Number</label>
-      <input type="text" id="fPhone" placeholder="e.g. 555-0148">
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="field">
-      <label for="fOcc">Occupation</label>
-      <select id="fOcc">
-        <option value="Teacher">Teacher</option>
-        <option value="Engineer">Engineer</option>
-        <option value="Nurse">Nurse</option>
-        <option value="Shop Owner">Shop Owner</option>
-        <option value="Driver">Driver</option>
-        <option value="Farmer">Farmer</option>
-        <option value="Management">Management</option>
-        <option value="Finance_Sales">Finance &amp; Sales</option>
-        <option value="Other">Other</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="fState">State</label>
-      <select id="fState">
-        <option>CA</option><option>NY</option><option>TX</option><option>FL</option>
-        <option>IL</option><option>NJ</option><option>PA</option><option>OH</option>
-        <option>GA</option><option>VA</option><option>WA</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="fLoan">Loan Amount: <strong id="oLoan">$12,000</strong></label>
-    <input type="range" id="fLoan" min="1000" max="40000" step="500" value="12000">
-  </div>
-  <div class="field">
-    <label for="fFico">Credit Score (FICO): <strong id="oFico">690</strong></label>
-    <input type="range" id="fFico" min="580" max="850" step="5" value="690">
-  </div>
-  <div class="field">
-    <label for="fDti">Debt-to-Income (DTI): <strong id="oDti">20%</strong></label>
-    <input type="range" id="fDti" min="0" max="50" step="1" value="20">
-  </div>
-
-  <div class="form-row">
-    <div class="field">
-      <label for="fInc">Annual Income ($)</label>
-      <input type="number" id="fInc" min="1000" step="1000" value="65000">
-    </div>
-    <div class="field">
-      <label for="fRevol">Revolving Balance ($)</label>
-      <input type="number" id="fRevol" min="0" step="500" value="12000">
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="field">
-      <label for="fGrade">Loan Grade</label>
-      <select id="fGrade">
-        <option>A</option><option selected>B</option><option>C</option><option>D</option><option>E</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="fHome">Home Ownership</label>
-      <select id="fHome">
-        <option>RENT</option><option>MORTGAGE</option><option>OWN</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="field">
-      <label for="fPurpose">Loan Purpose</label>
-      <select id="fPurpose">
-        <option value="debt_consolidation">Debt Consolidation</option>
-        <option value="credit_card">Credit Card</option>
-        <option value="home_improvement">Home Improvement</option>
-        <option value="small_business">Small Business</option>
-        <option value="major_purchase">Major Purchase</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="fEmp">Years Employed</label>
-      <input type="number" id="fEmp" min="0" max="40" value="4">
-    </div>
-  </div>
-
-  <div>
-    <button type="button" class="btn primary" id="go">Check Eligibility &amp; Save</button>
-  </div>
-</aside>
-
+<!-- Short toast notification -->
 <div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>
 
+<!-- Link to plain beginner-friendly JavaScript -->
 <script src="app.js"></script>
 </body>
 </html>
