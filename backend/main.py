@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from cachetools import cached, TTLCache
 from typing import Optional
 
+<<<<<<< HEAD
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
@@ -28,6 +29,15 @@ from borrower_routes import (
 
 app = FastAPI(title="Loan Decision Support API", version="1.1")
 
+=======
+
+app = FastAPI(
+    title="Loan Eligibility & Repayment Risk API",
+    description="Two-Stage Decision Support System for Loan Officers with Cost Optimization & Fairness Auditing.",
+    version="1.0.0"
+)
+
+>>>>>>> c30250626d2ffff6189f8d0970226ed11a487c58
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,6 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+<<<<<<< HEAD
 
 @app.middleware("http")
 async def disable_static_cache(request, call_next):
@@ -43,6 +54,15 @@ async def disable_static_cache(request, call_next):
     if request.url.path in ("/", "/styles.css", "/app.js", "/style.css", "/script.js") or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-store, must-revalidate"
     return response
+=======
+api_cache = TTLCache(maxsize=128, ttl=600)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODELS_DIR = os.path.join(BASE_DIR, "..", "models")
+model_s1 = joblib.load(os.path.join(MODELS_DIR, "stage1_approval_model.joblib"))
+scaler_s1 = joblib.load(os.path.join(MODELS_DIR, "stage1_scaler.joblib"))
+features_s1 = joblib.load(os.path.join(MODELS_DIR, "stage1_features.joblib"))
+>>>>>>> c30250626d2ffff6189f8d0970226ed11a487c58
 
 PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
 MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
@@ -78,6 +98,7 @@ except Exception:
 calc_cache = TTLCache(maxsize=100, ttl=300)
 
 
+<<<<<<< HEAD
 class Stage1Request(BaseModel):
     loan_amnt: float = Field(..., gt=0, le=100000)
     fico_range_low: float = Field(..., ge=300, le=850)
@@ -440,3 +461,24 @@ def subgroup_fairness_audit(group_by: str = "home_ownership"):
 
 app.include_router(borrower_router)
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+=======
+class LoanApplicationRequest(BaseModel):
+    loan_amnt: float = Field(..., gt=0, example=15000)
+    fico_range_low: float = Field(..., ge=300, le=850, example=710)
+    dti: float = Field(..., ge=0, example=16.5)
+    emp_length: float = Field(..., ge=0, le=10, example=5.0)
+    addr_state: str = Field("CA", example="CA")
+    term: int = Field(36, example=36)
+    int_rate: float = Field(11.5, gt=0, example=11.5)
+    installment: float = Field(495.0, gt=0, example=495.0)
+    grade: str = Field("B", example="B")
+    home_ownership: str = Field("MORTGAGE", example="MORTGAGE")
+    annual_inc: float = Field(85000.0, gt=0, example=85000.0)
+    verification_status: str = Field("Verified", example="Verified")
+    purpose: str = Field("debt_consolidation", example="debt_consolidation")
+    open_acc: float = Field(10.0, ge=0, example=10.0)
+    revol_bal: float = Field(12000.0, ge=0, example=12000.0)
+    revol_util: float = Field(42.0, ge=0, le=100, example=42.0)
+    occupation_category: str = Field("Tech_Engineering", example="Tech_Engineering")
+    decision_threshold: float = Field(0.50, ge=0.05, le=0.95, example=0
+>>>>>>> c30250626d2ffff6189f8d0970226ed11a487c58
