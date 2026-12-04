@@ -1,21 +1,22 @@
-/* Base API URL: uses the current Render or local host automatically */
+/* Imperial — Loan Officer Workspace
+   Beginner-friendly JavaScript using ONLY:
+   variables, arrays, objects, for loops, if/else, basic DOM, fetch, async/await, and setTimeout. */
+
 let API_BASE_URL = "http://127.0.0.1:8000";
 if (window.location.protocol.indexOf("http") === 0) {
   API_BASE_URL = window.location.origin;
 }
 
-/* Color map matching the CSS variables */
 const COLORS = {
-  Approved: "#2E9E5B",
-  Review: "#E8A317",
-  Rejected: "#D64545",
-  Low: "#2E9E5B",
-  Medium: "#E8A317",
-  High: "#D64545",
-  Navy: "#1F3A5F"
+  Approved: "#166534",
+  Review: "#92400e",
+  Rejected: "#881337",
+  Low: "#166534",
+  Medium: "#92400e",
+  High: "#881337",
+  Navy: "#1b365d"
 };
 
-/* Sample fallback data used only when backend is unreachable */
 const SAMPLE_BORROWERS = [
   { id: 1, name: "Priya Sharma", phone: "555-0142", occ: "Engineer", loan: 14000, fico: 745, dti: 14.5, emp: 6, state: "CA", eligible: true, prob: 0.14, level: "Low", status: "Approved", rate: 10.6 },
   { id: 2, name: "Marcus Vance", phone: "555-0188", occ: "Shop Owner", loan: 24000, fico: 665, dti: 29.0, emp: 4, state: "TX", eligible: true, prob: 0.41, level: "Medium", status: "Review", rate: 13.8 },
@@ -27,7 +28,6 @@ const SAMPLE_BORROWERS = [
   { id: 8, name: "Trevor Reid", phone: "555-0151", occ: "Finance_Sales", loan: 35000, fico: 595, dti: 42.0, emp: 1, state: "OH", eligible: false, prob: 0.72, level: "High", status: "Rejected", rate: 16.9 }
 ];
 
-/* Workspace state variables */
 let allBorrowers = [];
 let selectedId = null;
 let selectedOccupation = "All";
@@ -37,40 +37,18 @@ let editingId = null;
 let storageMode = "offline";
 let offlineNotes = {};
 
-/* Short helper to get an element by ID */
 function $(id) {
   return document.getElementById(id);
 }
 
-/* Format dollar amounts cleanly */
 function formatMoney(n) {
   return "$" + Math.round(Number(n) || 0).toLocaleString();
 }
 
-/* Format 0..1 probabilities as whole percentages */
 function formatPct(p) {
   return Math.round((Number(p) || 0) * 100) + "%";
 }
 
-/* Convert backend status values into ACCEPT, REVIEW, or REJECT */
-function decisionWord(status) {
-  if (status === "Approved") return "ACCEPT";
-  if (status === "Review") return "REVIEW";
-  return "REJECT";
-}
-
-/* Build one plain-English sentence explaining the final decision */
-function decisionSentence(b) {
-  if (b.status === "Approved") {
-    return "This borrower meets lending rules with a low estimated default risk of " + formatPct(b.prob) + ".";
-  }
-  if (b.status === "Review") {
-    return "This borrower passed initial checks, but a " + formatPct(b.prob) + " risk requires officer review.";
-  }
-  return "This borrower did not pass eligibility checks due to high credit or repayment risk.";
-}
-
-/* Make backend occupation names easy to read */
 function formatLabel(text) {
   if (!text) return "";
   if (text === "Finance_Sales") return "Finance & Sales";
@@ -80,7 +58,6 @@ function formatLabel(text) {
   return String(text);
 }
 
-/* Convert a backend API row into a clean UI borrower object */
 function fromApiRow(row) {
   const fico = Number(row.fico) || 680;
   let rate = 12.5;
@@ -105,7 +82,6 @@ function fromApiRow(row) {
   };
 }
 
-/* Display a temporary status message at the bottom right */
 function showToast(msg) {
   const box = $("toast");
   box.textContent = msg;
@@ -115,7 +91,6 @@ function showToast(msg) {
   }, 3000);
 }
 
-/* Helper to call FastAPI JSON endpoints */
 async function apiCall(method, path, body) {
   const options = {
     method: method,
@@ -134,7 +109,6 @@ async function apiCall(method, path, body) {
   return response.json();
 }
 
-/* Update the header connection status pill and MySQL notice banner */
 function updateConnectionBadge(mode, errText) {
   storageMode = mode;
   const badge = $("mode");
@@ -146,7 +120,7 @@ function updateConnectionBadge(mode, errText) {
     banner.style.display = "none";
   } else if (mode === "memory") {
     badge.className = "status-pill warn";
-    badge.textContent = "Session Memory";
+    badge.textContent = "Session Memory (No MySQL)";
     banner.style.display = "block";
     if (errText) {
       $("mysqlErrorText").textContent = "MySQL not connected (" + errText + "). Using session records.";
@@ -161,7 +135,6 @@ function updateConnectionBadge(mode, errText) {
   }
 }
 
-/* Load borrower records from FastAPI and update the Desk view */
 async function loadBorrowers(retryMysql) {
   try {
     let statusPath = "/api/status";
@@ -190,22 +163,8 @@ async function loadBorrowers(retryMysql) {
   renderStatusButtons();
   renderBorrowersTable();
   populateCompareSelects();
-
-  /* Show the selected or first borrower in the Result card immediately */
-  if (allBorrowers.length > 0) {
-    let current = allBorrowers[0];
-    for (let i = 0; i < allBorrowers.length; i++) {
-      if (allBorrowers[i].id === selectedId) {
-        current = allBorrowers[i];
-        break;
-      }
-    }
-    selectedId = current.id;
-    renderBorrowerDetail(current);
-  }
 }
 
-/* Filter borrowers by selected occupation, decision, and search text */
 function getFilteredBorrowers() {
   const q = searchQuery.trim().toLowerCase();
   const out = [];
@@ -221,7 +180,6 @@ function getFilteredBorrowers() {
   return out;
 }
 
-/* Render occupation filter buttons */
 function renderOccupationButtons() {
   const bar = $("stack");
   bar.innerHTML = "";
@@ -245,11 +203,21 @@ function renderOccupationButtons() {
     }
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = selectedOccupation === occName ? "pill-btn active" : "pill-btn";
-    btn.textContent = (occName === "All" ? "All Occupations" : formatLabel(occName)) + " (" + count + ")";
+    if (selectedOccupation === occName) {
+      btn.className = "pill-btn active";
+    } else {
+      btn.className = "pill-btn";
+    }
+    if (occName === "All") {
+      btn.textContent = "All Occupations (" + count + ")";
+    } else {
+      btn.textContent = formatLabel(occName) + " (" + count + ")";
+    }
     btn.onclick = function () {
       selectedOccupation = occName;
       selectedStatus = "All";
+      selectedId = null;
+      $("detail").style.display = "none";
       renderOccupationButtons();
       renderStatusButtons();
       renderBorrowersTable();
@@ -258,26 +226,25 @@ function renderOccupationButtons() {
   }
 }
 
-/* Render decision status filter buttons */
 function renderStatusButtons() {
   const row = $("statusChips");
   row.innerHTML = "";
-  const statuses = [
-    ["All", "All"],
-    ["Approved", "ACCEPT"],
-    ["Review", "REVIEW"],
-    ["Rejected", "REJECT"]
-  ];
+  const statuses = ["All", "Approved", "Review", "Rejected"];
 
   for (let i = 0; i < statuses.length; i++) {
-    const statusVal = statuses[i][0];
-    const statusLabel = statuses[i][1];
+    const st = statuses[i];
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = selectedStatus === statusVal ? "pill-btn active" : "pill-btn";
-    btn.textContent = statusLabel;
+    if (selectedStatus === st) {
+      btn.className = "pill-btn active";
+    } else {
+      btn.className = "pill-btn";
+    }
+    btn.textContent = st;
     btn.onclick = function () {
-      selectedStatus = statusVal;
+      selectedStatus = st;
+      selectedId = null;
+      $("detail").style.display = "none";
       renderStatusButtons();
       renderBorrowersTable();
     };
@@ -285,11 +252,14 @@ function renderStatusButtons() {
   }
 }
 
-/* Render the saved borrowers table */
 function renderBorrowersTable() {
   const rows = getFilteredBorrowers();
-  $("dTitle").textContent = selectedOccupation === "All" ? "Saved Borrowers" : formatLabel(selectedOccupation);
-  $("dSub").textContent = rows.length + " borrower(s) found. Click any row to view the decision above.";
+  if (selectedOccupation === "All") {
+    $("dTitle").textContent = "All Borrowers";
+  } else {
+    $("dTitle").textContent = formatLabel(selectedOccupation);
+  }
+  $("dSub").textContent = rows.length + " borrower(s) found. Click any row to inspect.";
 
   const tbl = $("tbl");
   tbl.innerHTML = "";
@@ -303,7 +273,7 @@ function renderBorrowersTable() {
     return;
   }
 
-  const headers = ["Name", "Phone", "Occupation", "Loan", "FICO", "Est. Risk", "APR", "Decision"];
+  const headers = ["Name", "Phone", "Occupation", "Loan", "FICO", "Est. Risk", "APR", "Status"];
   const headRow = document.createElement("tr");
   for (let h = 0; h < headers.length; h++) {
     const th = document.createElement("th");
@@ -315,7 +285,11 @@ function renderBorrowersTable() {
   for (let i = 0; i < rows.length; i++) {
     const b = rows[i];
     const tr = document.createElement("tr");
-    tr.className = b.id === selectedId ? "clickable selected" : "clickable";
+    if (b.id === selectedId) {
+      tr.className = "clickable selected";
+    } else {
+      tr.className = "clickable";
+    }
 
     const vals = [
       b.name,
@@ -333,7 +307,7 @@ function renderBorrowersTable() {
       if (c === 7) {
         const badge = document.createElement("span");
         badge.className = "badge " + b.status;
-        badge.textContent = decisionWord(b.status);
+        badge.textContent = b.status.toUpperCase();
         td.appendChild(badge);
       } else {
         td.textContent = vals[c];
@@ -350,44 +324,41 @@ function renderBorrowersTable() {
   }
 }
 
-/* Render the Result card with the centered ACCEPT / REVIEW / REJECT badge */
 function renderBorrowerDetail(b) {
   const box = $("detail");
+  box.style.display = "block";
   box.innerHTML = "";
 
   const head = document.createElement("div");
-  head.className = "card-head";
-  const title = document.createElement("h2");
-  title.textContent = "Result: " + b.name;
+  head.className = "box-head";
+  const title = document.createElement("h3");
+  title.textContent = "Case File: " + b.name + " (#" + b.id + ")";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "btn small";
+  closeBtn.textContent = "Close";
+  closeBtn.onclick = function () {
+    selectedId = null;
+    box.style.display = "none";
+    renderBorrowersTable();
+  };
   head.appendChild(title);
+  head.appendChild(closeBtn);
   box.appendChild(head);
 
-  /* Centered 140x48px decision badge + one plain-English explanation line */
-  const wrap = document.createElement("div");
-  wrap.className = "decision-wrap";
-
-  const badge = document.createElement("div");
-  badge.className = "decision-badge " + b.status;
-  badge.textContent = decisionWord(b.status);
-  wrap.appendChild(badge);
-
-  const reason = document.createElement("p");
-  reason.className = "decision-reason";
-  reason.textContent = decisionSentence(b);
-  wrap.appendChild(reason);
-  box.appendChild(wrap);
-
-  /* Short borrower summary and risk bar */
-  const stage1Text = b.eligible ? "Eligible" : "Not Eligible";
+  let stage1Text = "Rejected";
+  if (b.eligible) {
+    stage1Text = "Eligible";
+  }
   const info = document.createElement("p");
   info.className = "muted";
-  info.textContent = "Occupation: " + formatLabel(b.occ) + " | State: " + b.state
-    + " | Loan: " + formatMoney(b.loan) + " | FICO: " + b.fico + " | DTI: " + b.dti + "%"
-    + " | Stage 1: " + stage1Text + " | Suggested APR: " + b.rate.toFixed(2) + "%";
+  info.textContent = "Occupation: " + formatLabel(b.occ) + " | State: " + b.state + " | Phone: " + (b.phone || "N/A")
+    + " | Loan: " + formatMoney(b.loan) + " | FICO: " + b.fico + " | DTI: " + b.dti + "% | Stage 1: "
+    + stage1Text + " | Suggested APR: " + b.rate.toFixed(2) + "%";
   box.appendChild(info);
 
   const riskLabel = document.createElement("p");
-  riskLabel.textContent = "Estimated Repayment Risk: " + formatPct(b.prob) + " (" + b.level + ")";
+  riskLabel.textContent = "Stage 2 Estimated Repayment Risk: " + formatPct(b.prob) + " (" + b.level + ")";
   box.appendChild(riskLabel);
 
   const track = document.createElement("div");
@@ -399,9 +370,9 @@ function renderBorrowerDetail(b) {
   track.appendChild(fill);
   box.appendChild(track);
 
-  /* Edit and Delete borrower actions */
   const actions = document.createElement("div");
   actions.className = "pill-row";
+  actions.style.marginTop = "12px";
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
@@ -419,9 +390,9 @@ function renderBorrowerDetail(b) {
   actions.appendChild(delBtn);
   box.appendChild(actions);
 
-  /* Officer review notes section */
   const noteTitle = document.createElement("h3");
   noteTitle.textContent = "Officer Review Notes";
+  noteTitle.style.marginTop = "12px";
   box.appendChild(noteTitle);
 
   const noteForm = document.createElement("div");
@@ -448,7 +419,6 @@ function renderBorrowerDetail(b) {
   loadNotes(b.id, noteList);
 }
 
-/* Load review notes for a borrower */
 async function loadNotes(bid, listEl) {
   listEl.innerHTML = "";
   let notes = [];
@@ -484,7 +454,6 @@ async function loadNotes(bid, listEl) {
   }
 }
 
-/* Save a review note for a borrower */
 async function saveNote(bid, inputEl, listEl) {
   const text = inputEl.value.trim();
   if (!text) {
@@ -511,7 +480,6 @@ async function saveNote(bid, inputEl, listEl) {
   }
 }
 
-/* Delete a borrower record */
 async function deleteBorrower(b) {
   if (!confirm("Delete " + b.name + "?")) {
     return;
@@ -524,20 +492,17 @@ async function deleteBorrower(b) {
       }
     }
     allBorrowers = kept;
-    selectedId = allBorrowers.length > 0 ? allBorrowers[0].id : null;
+    selectedId = null;
+    $("detail").style.display = "none";
     renderOccupationButtons();
     renderBorrowersTable();
-    if (allBorrowers.length > 0) {
-      renderBorrowerDetail(allBorrowers[0]);
-    } else {
-      $("detail").innerHTML = "<p class='muted'>No borrowers left. Use the form to add one.</p>";
-    }
     showToast("Removed from offline view.");
     return;
   }
   try {
     await apiCall("DELETE", "/api/borrowers/" + b.id);
     selectedId = null;
+    $("detail").style.display = "none";
     await loadBorrowers(false);
     showToast(b.name + " deleted.");
   } catch (err) {
@@ -545,7 +510,6 @@ async function deleteBorrower(b) {
   }
 }
 
-/* Map canonical backend occupations onto form dropdown choices */
 function toDropdownOccupation(selectEl, rawOcc) {
   const aliases = {
     Education: "Teacher",
@@ -563,7 +527,6 @@ function toDropdownOccupation(selectEl, rawOcc) {
   return "Other";
 }
 
-/* Read numeric revolving balance safely without overwriting 0 */
 function readRevolvingBalance() {
   const raw = $("fRevol").value.trim();
   if (raw === "") {
@@ -576,11 +539,10 @@ function readRevolvingBalance() {
   return num;
 }
 
-/* Reset the Borrower Form card back to blank defaults */
 function openNewModal() {
   editingId = null;
-  $("slipTitle").textContent = "Borrower Details";
-  $("go").textContent = "Check Decision & Save Borrower";
+  $("slipTitle").textContent = "New Borrower";
+  $("go").textContent = "Check Eligibility & Save";
   $("fName").value = "";
   $("fPhone").value = "";
   $("fOcc").value = "Teacher";
@@ -598,17 +560,22 @@ function openNewModal() {
   $("fPurpose").value = "debt_consolidation";
   $("fEmp").value = "4";
   $("nameHint").textContent = "";
+  $("veil").style.display = "block";
+  $("slip").style.display = "block";
 }
 
-/* Load an existing borrower into the Borrower Form card for editing */
 function openEditModal(b) {
   editingId = b.id;
-  $("slipTitle").textContent = "Edit Borrower: " + b.name;
-  $("go").textContent = "Update Decision & Save";
+  $("slipTitle").textContent = "Edit Borrower";
+  $("go").textContent = "Save Changes";
   $("fName").value = b.name;
   $("fPhone").value = b.phone || "";
   $("fOcc").value = toDropdownOccupation($("fOcc"), b.occ);
-  $("fState").value = b.state === "OTHER" ? "WA" : b.state;
+  if (b.state === "OTHER") {
+    $("fState").value = "WA";
+  } else {
+    $("fState").value = b.state;
+  }
   $("fLoan").value = String(b.loan);
   $("oLoan").textContent = formatMoney(b.loan);
   $("fFico").value = String(b.fico);
@@ -622,10 +589,15 @@ function openEditModal(b) {
   $("fPurpose").value = "debt_consolidation";
   $("fEmp").value = String(b.emp);
   $("nameHint").textContent = "";
-  $("fName").focus();
+  $("veil").style.display = "block";
+  $("slip").style.display = "block";
 }
 
-/* Submit new or edited borrower, score via FastAPI, save, and display Result card */
+function closeModal() {
+  $("veil").style.display = "none";
+  $("slip").style.display = "none";
+}
+
 async function handleNewBorrowerSubmit() {
   const nameVal = $("fName").value.trim();
   if (!nameVal) {
@@ -654,7 +626,7 @@ async function handleNewBorrowerSubmit() {
   const wasEdit = editingId !== null;
   const btn = $("go");
   btn.disabled = true;
-  btn.textContent = "Checking...";
+  btn.textContent = "Saving...";
 
   try {
     let saved;
@@ -682,28 +654,30 @@ async function handleNewBorrowerSubmit() {
     }
 
     setTimeout(async function () {
-      editingId = null;
+      closeModal();
       selectedId = saved.id;
       selectedOccupation = "All";
       selectedStatus = "All";
       await loadBorrowers(false);
       showView("desk");
       renderBorrowerDetail(fromApiRow(saved));
-      showToast(saved.name + ": " + decisionWord(saved.status));
-    }, 250);
+      showToast(saved.name + " saved (" + saved.status.toUpperCase() + ").");
+    }, 300);
   } catch (err) {
     showToast("Could not save borrower. Verify FastAPI is running.");
   } finally {
     btn.disabled = false;
-    $("slipTitle").textContent = "Borrower Details";
-    btn.textContent = "Check Decision & Save Borrower";
+    if (wasEdit) {
+      btn.textContent = "Save Changes";
+    } else {
+      btn.textContent = "Check Eligibility & Save";
+    }
   }
 }
 
-/* Run non-persistent What-If scenario via POST /predict */
 async function runWhatIf() {
   const out = $("wiResult");
-  out.textContent = "Checking...";
+  out.textContent = "Scoring...";
   try {
     const res = await apiCall("POST", "/predict", {
       loan_amnt: Number($("wiLoan").value),
@@ -714,16 +688,14 @@ async function runWhatIf() {
       occupation_category: $("wiOcc").value
     });
     const rate = res.suggested_int_rate || 12.5;
-    out.textContent = "Decision: " + decisionWord(res.status)
-      + " | Approval Chance: " + formatPct(res.approval_probability)
-      + " | Default Risk: " + formatPct(res.default_probability)
-      + " | Suggested APR: " + rate + "%";
+    out.textContent = "Stage 1: " + res.decision + " (" + formatPct(res.approval_probability)
+      + ") | Stage 2 Risk: " + formatPct(res.default_probability) + " (" + res.risk_level
+      + ") | Suggested APR: " + rate + "%";
   } catch (err) {
     out.textContent = "What-If prediction requires the live FastAPI backend.";
   }
 }
 
-/* Fill Borrower A and B dropdowns */
 function populateCompareSelects() {
   const selA = $("cmpA");
   const selB = $("cmpB");
@@ -747,7 +719,6 @@ function populateCompareSelects() {
   renderCompareTable();
 }
 
-/* Render side-by-side comparison table */
 function renderCompareTable() {
   const idA = Number($("cmpA").value);
   const idB = Number($("cmpB").value);
@@ -770,12 +741,16 @@ function renderCompareTable() {
     ["FICO Score", String(a.fico), String(b.fico)],
     ["DTI", a.dti + "%", b.dti + "%"],
     ["Est. Risk", formatPct(a.prob), formatPct(b.prob)],
-    ["Decision", decisionWord(a.status), decisionWord(b.status)]
+    ["Decision", a.status, b.status]
   ];
   for (let i = 0; i < rows.length; i++) {
     const tr = document.createElement("tr");
     for (let c = 0; c < 3; c++) {
-      const cell = document.createElement(i === 0 ? "th" : "td");
+      let tag = "td";
+      if (i === 0) {
+        tag = "th";
+      }
+      const cell = document.createElement(tag);
       cell.textContent = rows[i][c];
       tr.appendChild(cell);
     }
@@ -783,7 +758,6 @@ function renderCompareTable() {
   }
 }
 
-/* Draw horizontal percentage bars */
 function renderSimpleBars(targetId, items, defaultColor) {
   const container = $(targetId);
   container.innerHTML = "";
@@ -816,7 +790,6 @@ function renderSimpleBars(targetId, items, defaultColor) {
   }
 }
 
-/* Load Portfolio Summary KPIs and charts */
 async function renderSummary() {
   let s = null;
   try {
@@ -843,7 +816,10 @@ async function renderSummary() {
       vol += b.loan;
       byOcc[b.occ] = (byOcc[b.occ] || 0) + 1;
     }
-    const avgProb = allBorrowers.length > 0 ? probSum / allBorrowers.length : 0;
+    let avgProb = 0;
+    if (allBorrowers.length > 0) {
+      avgProb = probSum / allBorrowers.length;
+    }
     s = {
       total: allBorrowers.length,
       approved: app,
@@ -860,10 +836,10 @@ async function renderSummary() {
   cards.innerHTML = "";
   const kpis = [
     ["Total Borrowers", String(s.total)],
-    ["Accepted Files", String(s.approved)],
+    ["Approved Files", String(s.approved)],
     ["Rejected Files", String(s.rejected)],
     ["Total Volume", formatMoney(s.total_loan_volume)],
-    ["Accepted Volume", formatMoney(s.approved_loan_volume)],
+    ["Approved Volume", formatMoney(s.approved_loan_volume)],
     ["Avg Default Risk", formatPct(s.avg_default_prob)]
   ];
   for (let i = 0; i < kpis.length; i++) {
@@ -879,9 +855,9 @@ async function renderSummary() {
   }
 
   renderSimpleBars("chDecision", [
-    ["ACCEPT", s.approved, COLORS.Approved],
-    ["REVIEW", s.review, COLORS.Review],
-    ["REJECT", s.rejected, COLORS.Rejected]
+    ["Approved", s.approved, COLORS.Approved],
+    ["Review", s.review, COLORS.Review],
+    ["Rejected", s.rejected, COLORS.Rejected]
   ], COLORS.Navy);
 
   let low = 0;
@@ -910,7 +886,6 @@ async function renderSummary() {
   renderSimpleBars("chOcc", occItems, COLORS.Navy);
 }
 
-/* Load Policy cutoff, Subgroup Fairness table, and Global Model Drivers */
 async function renderChecks() {
   const ratio = Number($("costRatio").value) || 5;
   $("costRatioOut").textContent = ratio + " : 1";
@@ -983,15 +958,22 @@ async function renderChecks() {
   }
 }
 
-/* Switch between top navigation views */
 function showView(viewName) {
   const views = document.querySelectorAll(".view");
   for (let i = 0; i < views.length; i++) {
-    views[i].className = views[i].id === "v-" + viewName ? "view active" : "view";
+    if (views[i].id === "v-" + viewName) {
+      views[i].className = "view active";
+    } else {
+      views[i].className = "view";
+    }
   }
   const btns = document.querySelectorAll(".nav-btn");
   for (let i = 0; i < btns.length; i++) {
-    btns[i].className = btns[i].getAttribute("data-view") === viewName ? "nav-btn active" : "nav-btn";
+    if (btns[i].getAttribute("data-view") === viewName) {
+      btns[i].className = "nav-btn active";
+    } else {
+      btns[i].className = "nav-btn";
+    }
   }
   if (viewName === "summary") {
     renderSummary();
@@ -1004,7 +986,6 @@ function showView(viewName) {
   }
 }
 
-/* Connect UI buttons and inputs once page loads */
 function initWorkspace() {
   const navBtns = document.querySelectorAll(".nav-btn");
   for (let i = 0; i < navBtns.length; i++) {
@@ -1014,6 +995,8 @@ function initWorkspace() {
   }
 
   $("openSlip").onclick = openNewModal;
+  $("closeSlip").onclick = closeModal;
+  $("veil").onclick = closeModal;
   $("go").onclick = handleNewBorrowerSubmit;
 
   $("searchBox").oninput = function (e) {
@@ -1042,5 +1025,4 @@ function initWorkspace() {
   loadBorrowers(false);
 }
 
-/* Start the workspace */
 initWorkspace();
