@@ -1,37 +1,39 @@
 # Imperial — Loan Officer Workspace
+### Two-Stage Loan Eligibility & Repayment Risk Decision Support System
 
-**Two-Stage Loan Eligibility & Repayment Risk Decision Support System** built with **Scikit-Learn**, **FastAPI**, **MySQL**, and **HTML/CSS/Vanilla JavaScript** for a single stakeholder (**Loan Officer / Underwriter**).
-
----
-
-## Overview
-
-Instead of treating loan underwriting as a single black-box score, this workspace separates credit decisioning into two distinct ML stages plus risk-based pricing and governance tools:
-
-1. **Stage 1 — Historical Loan Eligibility (`approval_status`: `1 = Approved`, `0 = Rejected`)**
-   - Model: Tuned `RandomForestClassifier` (`models/stage1_approval_model.joblib`)
-   - Features: `loan_amnt`, `fico_range_low`, `dti`, `emp_length`, engineered `dti_to_fico`, and grouped `addr_state` (`CA` dropped reference; unlisted states mapped to `OTHER`).
-2. **Stage 2 — Future Repayment Risk (`repayment_risk`: `0 = Fully Paid`, `1 = Charged Off`)**
-   - Model: `LogisticRegression` trained on a `SMOTE`-balanced training split (`models/stage2_repayment_model.joblib`)
-   - Features: 42 encoded features including `loan_to_income`, `installment_to_monthly_inc`, `grade`, `home_ownership`, `verification_status`, `purpose`, and 8 standardized `occupation_category` groups (`Management`, `Healthcare`, `Tech_Engineering`, `Education`, `Finance_Sales`, `Owner_SelfEmployed`, `Operations_Admin`, `Other`).
-3. **Interest Rate Pricing**
-   - Model: Degree-6 `PolynomialFeatures` + `StandardScaler` + `Ridge` pipeline (`models/stage2_pricing_ridge_model.joblib`) estimating suggested APR from FICO score.
-
-### Privacy & Design Guarantees
-- **PII Separation:** Borrower `name` and `phone` are stored in MySQL for officer lookup and contact only. They are never passed into `Stage1Request`, `Stage2Request`, `PredictLoanRequest`, any scaler, or any ML model.
-- **Train-Only Preprocessing:** `StandardScaler` and `SMOTE` in both notebooks are fitted strictly on training splits after `train_test_split`.
-- **Resilient Storage:** Reads MySQL credentials from environment variables (`MYSQL_*`) with transactional `commit()`/`rollback()` and automatic thread-safe in-memory fallback when MySQL is offline.
+A full-stack credit underwriting decision-support web application built for **Loan Officers / Underwriters**. It combines a **two-stage Machine Learning pipeline** (historical loan eligibility + future repayment default risk + Ridge interest-rate pricing), a **FastAPI** backend, **MySQL / TiDB Cloud** persistence (with automatic in-memory fallback), and a clean **HTML/CSS/vanilla JavaScript** single-page workspace.
 
 ---
 
-## Project Structure
+## 1. Key Features & Design Principles
+
+- **Two-Stage ML Underwriting Pipeline**
+  - **Stage 1 (Historical Loan Eligibility):** Random Forest classifier trained on accepted and rejected loan applications (`approval_status`: `1 = Approved`, `0 = Rejected`) using `loan_amnt`, `fico_range_low`, `dti`, `emp_length`, engineered `dti_to_fico`, and top-10 `addr_state` one-hot encoding (`CA` reference, unlisted states mapped to `OTHER`).
+  - **Stage 2 (Future Repayment Risk):** Logistic Regression classifier trained on resolved accepted loans (`repayment_risk`: `0 = Fully Paid`, `1 = Charged Off`) with SMOTE class balancing, engineered `loan_to_income` and `installment_to_monthly_inc` ratios, and 8 standardized `occupation_category` groups (`Management`, `Healthcare`, `Tech_Engineering`, `Education`, `Finance_Sales`, `Owner_SelfEmployed`, `Operations_Admin`, `Other`).
+  - **Ridge APR Pricing Model:** Polynomial + Ridge regression pipeline (`stage2_pricing_ridge_model.joblib`) that suggests an interest rate (clamped between `4.0%` and `36.0%`) from the borrower's FICO score.
+- **Strict PII Separation:** `name` and `phone` are stored in MySQL strictly for officer lookup and contact. They are **never** included in ML request schemas (`Stage1Request`, `Stage2Request`, `PredictLoanRequest`) or passed into any scaler or model.
+- **Decision Policy Cutoffs:**
+  - Stage 1 `eligible == False` -> **`Rejected`**
+  - Stage 1 `eligible == True` and Stage 2 `default_prob >= 0.35` -> **`Review`** (borderline / elevated risk)
+  - Stage 1 `eligible == True` and Stage 2 `default_prob < 0.35` -> **`Approved`**
+  - Risk tiers: `< 0.35` (`Low`), `0.35–0.59` (`Medium`), `>= 0.60` (`High`)
+- **Governance & Analytics Tools:**
+  - Interactive **What-If Risk Calculator** (`POST /predict`, non-persistent) & **Side-by-Side Borrower Comparison**
+  - **Portfolio Summary** KPIs & bar charts (`GET /api/dashboard-summary`)
+  - **Cost-Optimal Stage 1 Cutoff Optimizer** (`GET /api/optimize-threshold`) with `TTLCache`
+  - **Subgroup Fairness Audit** across `home_ownership`, `grade`, and `occupation_category` (`GET /fairness-audit/{group_by}`)
+  - **Global Model Drivers** (`GET /api/model-drivers`)
+
+---
+
+## 2. Project Directory Structure
 
 ```text
 project/
 ├── notebooks/
-│   ├── model1_eligibility.ipynb              # Stage 1 training & artifact export
-│   └── model2_repayment_risk.ipynb           # Stage 2 training, occupation mapping & Ridge pricing
-├── models/
+│   ├── model1_eligibility.ipynb           # Stage 1 training, evaluation & joblib export
+│   └── model2_repayment_risk.ipynb        # Stage 2 training, occupation grouping & Ridge pricing export
+├── models/                                # Serialized ML artifacts (10 .joblib files)
 │   ├── stage1_approval_model.joblib
 │   ├── stage1_scaler.joblib
 │   ├── stage1_features.joblib
@@ -43,69 +45,92 @@ project/
 │   ├── stage2_decision_threshold.joblib
 │   └── stage2_pricing_ridge_model.joblib
 ├── backend/
-│   ├── __init__.py
-│   ├── schema.sql                            # MySQL schema (borrowers & review_notes)
-│   ├── db.py                                 # MySQL connection, transactions & memory fallback
-│   ├── borrower_routes.py                    # CRUD, notes, summary, PII stripping & normalization
-│   ├── main.py                               # FastAPI app, ML inference & governance endpoints
-│   └── seed_borrowers.py                     # Seeds 8 diverse sample borrowers when empty
+│   ├── __init__.py                        # Package marker for `uvicorn backend.main:app`
+│   ├── schema.sql                         # MySQL DDL (borrowers + review_notes)
+│   ├── db.py                              # Env-var MySQL helper with transactions & memory fallback
+│   ├── borrower_routes.py                 # CRUD, review notes, occupation/state normalization, PII isolation
+│   ├── main.py                            # FastAPI entry point (loads models, mounts router & frontend)
+│   └── seed_borrowers.py                  # Seeds 8 diverse borrowers when DB is empty
 ├── frontend/
-│   ├── index.html                            # Single-page Loan Officer workspace
-│   ├── styles.css                            # Clean government-portal stylesheet
-│   └── app.js                                # Vanilla JS (fetch, async/await, basic DOM)
-├── requirements.txt
-└── README.md
+│   ├── index.html                         # Semantic HTML5 workspace
+│   ├── styles.css                         # Clean official portal stylesheet
+│   └── app.js                             # Beginner-friendly vanilla JS (fetch, async/await, setTimeout)
+├── requirements.txt                       # Python dependencies
+├── .gitattributes                         # Git LFS tracking for stage2_repayment_model.joblib
+└── .gitignore                             # Excludes raw CSV datasets, .env, .venv, and caches
 ```
 
 ---
 
-## Database Schema
+## 3. End-to-End Execution Flow
 
-Defined in `backend/schema.sql` (and auto-created if missing by `backend/db.py`):
+```mermaid
+flowchart LR
+    UI["Frontend (index.html + app.js)"] -->|"HTTP JSON (fetch)"| API["FastAPI (backend/main.py)"]
+    API -->|"CRUD & Notes"| Routes["borrower_routes.py"]
+    Routes -->|"strip name/phone, normalize state & occupation"| ML["Stage 1 RF + Stage 2 LR + Ridge APR (.joblib)"]
+    Routes -->|"SQL transaction (commit / rollback)"| DB["db.py -> MySQL / TiDB Cloud (or Memory Fallback)"]
+    API -->|"Serves static files"| UI
+```
 
-- **`borrowers`**: `id` (`AUTO_INCREMENT` PK), `name`, `phone`, `occupation`, `loan_amnt`, `fico`, `dti`, `emp_length`, `state`, `eligible`, `default_prob`, `risk_level`, `status`, `created_at`.
-- **`review_notes`**: `id` (`AUTO_INCREMENT` PK), `borrower_id` (`FOREIGN KEY` -> `borrowers(id) ON DELETE CASCADE`), `note_text`, `created_at`.
+1. **Startup (`backend/main.py`):** Loads all Stage 1, Stage 2, and Ridge pricing `.joblib` artifacts from `models/`, registers prediction/driver/pricing hooks on `borrower_routes.py`, attaches CORS and `no-store` static cache headers, mounts `borrower_router` (`/api/*`), and serves `frontend/` at `/`.
+2. **Initial Page Load (`frontend/app.js`):** Calls `GET /api/status` and `GET /api/borrowers`. If MySQL is reachable, the status pill shows **`Live Data (MySQL)`**; if MySQL is offline, `backend/db.py` switches to a thread-safe pre-seeded in-memory store (`Session Memory`); if FastAPI itself is unreachable, `app.js` loads local `SAMPLE_BORROWERS`.
+3. **Creating / Editing a Borrower:**
+   - Submitting the **+ New Borrower** form sends a `POST /api/borrowers` (or `POST /predict` + `PUT /api/borrowers/{id}`) request.
+   - `borrower_routes.py` validates bounds via Pydantic (`BorrowerSchema`), normalizes `state` (`normalize_state`) and `occupation` (`normalize_occupation`), passes **only** financial/credit/location/occupation features to `predict_loan_internal()`, and writes the scored record inside an explicit MySQL transaction (`start_transaction()` -> `commit()`, with `rollback()` on error).
+4. **Case Review & Notes:** Clicking any borrower row opens their Case File view with Stage 1 eligibility, Stage 2 repayment risk bar, suggested APR, Edit/Delete actions, and persistent officer review notes (`review_notes` table with `ON DELETE CASCADE`).
 
 ---
 
-## Workspace & API Features
+## 4. Database Schema (`backend/schema.sql`)
 
-### Frontend Views (`frontend/`)
-- **Borrower Desk:** Filter by occupation pill, decision status (`All`, `Approved`, `Review`, `Rejected`), or name/phone search; click any borrower to view their Case File, Stage 1/2 breakdown, risk meter, Edit/Delete actions, and persistent Officer Review Notes; create or edit borrowers via the guided intake modal.
-- **What-If & Compare:** Run non-persistent loan scenarios against `/predict` and compare two borrowers side by side.
-- **Portfolio Summary:** Live KPI cards and horizontal bar charts for Loan Decisions, Risk Distribution, and Borrowers by Occupation.
-- **Policy & Fairness:** Interactive false-approval penalty slider (`2:1`–`10:1`) for Stage 1 cost optimization, subgroup false-positive-rate audit (`home_ownership`, `grade`, `occupation_category`), and global Stage 2 model drivers.
+Two tables are created automatically by `backend/db.py` (or manually via `backend/schema.sql`):
 
-### FastAPI Endpoints (`backend/main.py` & `backend/borrower_routes.py`)
+- **`borrowers`**: `id` (`INT AUTO_INCREMENT PRIMARY KEY`), `name`, `phone`, `occupation`, `loan_amnt`, `fico`, `dti`, `emp_length`, `state`, `eligible`, `default_prob`, `risk_level`, `status`, `created_at`.
+- **`review_notes`**: `id` (`INT AUTO_INCREMENT PRIMARY KEY`), `borrower_id` (`FOREIGN KEY REFERENCES borrowers(id) ON DELETE CASCADE`), `note_text`, `created_at`.
+
+All single-record queries, updates, deletions, and note lookups use the integer `id` / `borrower_id` primary/foreign keys so duplicate borrower names never collide.
+
+---
+
+## 5. API Endpoints
+
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/` | Serves the Loan Officer Workspace UI |
-| `GET` | `/health` | Basic server, storage, and model load status |
-| `GET` | `/api/status` | Storage mode (`mysql` / `memory`), error details, and Stage 2 status (`?retry=true`) |
-| `POST` | `/predict` | Combined Stage 1 + Stage 2 + Ridge APR scoring |
-| `POST` | `/api/predict/stage1` | Stage 1 eligibility prediction |
-| `POST` | `/api/predict/stage2` | Stage 2 default probability & suggested APR |
-| `GET` | `/api/occupations` | Canonical occupation categories and UI labels |
-| `GET` / `POST` | `/api/borrowers` | List/filter borrowers or score & save a new borrower |
-| `GET` / `PUT` / `DELETE` | `/api/borrowers/{bid}` | Fetch, update, or delete a borrower by `id` |
-| `GET` / `POST` | `/api/borrowers/{bid}/notes` | Read or append officer review notes |
-| `GET` | `/api/dashboard-summary` | Portfolio totals, volume, average risk, and occupation counts |
-| `GET` / `POST` | `/api/optimize-threshold` | Cost-matrix Stage 1 cutoff optimization (cached via `TTLCache`) |
-| `GET` | `/api/fairness-audit`, `/fairness-audit/{group_by}` | Subgroup false-positive-rate audit (cached via `TTLCache`) |
-| `GET` | `/api/model-drivers` | Global Stage 2 coefficients (or Stage 1 feature importances fallback) |
+| `GET` | `/health` | Service health + model load & storage status |
+| `GET` | `/api/status` | Storage mode (`mysql` / `memory`), `mysql_error`, `stage2_loaded` (`?retry=true` rechecks MySQL) |
+| `POST` | `/predict` | Combined Stage 1 + Stage 2 + Ridge APR prediction (non-persistent) |
+| `POST` | `/api/predict/stage1` | Stage 1 Random Forest eligibility prediction |
+| `POST` | `/api/predict/stage2` | Stage 2 default risk + Ridge suggested APR prediction |
+| `GET` | `/api/occupations` | Canonical 8 occupation categories & UI labels |
+| `GET` | `/api/borrowers` | List borrowers (optional `?occupation=` filter) |
+| `GET` | `/api/borrowers/{bid}` | Fetch a single borrower by `id` |
+| `POST` | `/api/borrowers` | Score (excluding PII) & create a borrower in MySQL/memory |
+| `PUT` | `/api/borrowers/{bid}` | Update a borrower record |
+| `DELETE` | `/api/borrowers/{bid}` | Delete a borrower (cascades `review_notes`) |
+| `GET` | `/api/borrowers/{bid}/notes` | List officer review notes for a borrower |
+| `POST` | `/api/borrowers/{bid}/notes` | Add a review note (`1–500` chars) |
+| `GET` | `/api/dashboard-summary` | Portfolio totals, volume, average risk & occupation breakdown |
+| `GET`/`POST` | `/api/optimize-threshold` | Cost-optimal Stage 1 cutoff across `0.05–0.95` (`TTLCache`) |
+| `GET` | `/api/fairness-audit` | Subgroup false-positive rate audit (default: `home_ownership`) |
+| `GET` | `/fairness-audit/{group_by}` | Subgroup audit by `home_ownership`, `grade`, or `occupation_category` |
+| `GET` | `/api/model-drivers` | Global Stage 2 logistic regression coefficients (or Stage 1 importances) |
+
+Interactive Swagger documentation is available at `/docs`.
 
 ---
 
-## Run Locally (Windows PowerShell)
+## 6. Running Locally (Windows PowerShell)
 
 ### 1. Install Dependencies
 ```powershell
+cd c:\Users\GOUTHAM\Desktop\project
 pip install -r requirements.txt
 ```
 
 ### 2. (Optional) Configure Local MySQL
-If MySQL is not running, the backend automatically starts in session-memory fallback mode with 8 sample borrowers. To persist to local MySQL:
-
+If you have local MySQL running (skip this step to run with the built-in in-memory fallback):
 ```powershell
 mysql -u root -p < backend/schema.sql
 
@@ -123,16 +148,31 @@ python backend/seed_borrowers.py
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-- **UI:** http://127.0.0.1:8000/
-- **API Docs (Swagger):** http://127.0.0.1:8000/docs
+Open **http://127.0.0.1:8000/** in your browser (or **http://127.0.0.1:8000/docs** for Swagger).
 
 ---
 
-## Deploying on Render + TiDB Cloud Serverless
+## 7. Cloud Deployment (Render + TiDB Cloud Serverless)
 
-1. Create a free **TiDB Cloud Serverless** cluster at `https://tidbcloud.com/`, enable public endpoint (`0.0.0.0/0`), generate a password, and seed the database from PowerShell (`MYSQL_PORT=4000`, `MYSQL_DATABASE=test`).
-2. Create a **Render Web Service** connected to this repository:
+Because `frontend/app.js` derives `API_BASE_URL` from `window.location.origin`, no frontend URL changes are required for deployment.
+
+1. **Create Free Cloud MySQL on [TiDB Cloud](https://tidbcloud.com/):**
+   - Create a **Serverless** cluster, enable **Public** endpoint with IP access `0.0.0.0/0`, generate a password, and note `Host`, `Port` (`4000`), `User`, `Password`, and `Database` (`test` or `loan_desk`).
+2. **Seed TiDB Cloud Once from PowerShell:**
+   ```powershell
+   $env:MYSQL_HOST     = "<your-tidb-host>"
+   $env:MYSQL_PORT     = "4000"
+   $env:MYSQL_USER     = "<your-tidb-user>"
+   $env:MYSQL_PASSWORD = "<your-tidb-password>"
+   $env:MYSQL_DATABASE = "test"
+
+   python backend/seed_borrowers.py
+   ```
+3. **Deploy on [Render](https://dashboard.render.com/):**
+   - **Runtime:** `Python 3`
    - **Build Command:** `pip install -r requirements.txt`
    - **Start Command:** `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
    - **Environment Variables:** `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`
-3. Verify `/api/status` returns `"mysql_connected": true` and `"stage2_loaded": true`.
+4. **Verify Live Deployment:**
+   - Check `https://<your-service>.onrender.com/api/status` -> confirm `"storage": "mysql"`, `"mysql_connected": true`, and `"stage2_loaded": true`.
+   - Open `https://<your-service>.onrender.com/` -> top-right badge reads **`Live Data (MySQL)`**.
