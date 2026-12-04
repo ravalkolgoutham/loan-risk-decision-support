@@ -159,7 +159,7 @@ def get_connection():
         user=os.environ.get("MYSQL_USER", "root"),
         password=os.environ.get("MYSQL_PASSWORD", ""),
         database=os.environ.get("MYSQL_DATABASE", "loan_desk"),
-        connection_timeout=2,
+        connection_timeout=30,
     )
 
 
