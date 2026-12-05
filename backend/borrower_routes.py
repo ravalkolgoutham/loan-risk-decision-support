@@ -1,8 +1,11 @@
+import csv
+import io
 import os
 import sys
 import joblib
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -167,6 +170,32 @@ def list_occupations():
 def list_borrowers(occupation: Optional[str] = Query(default=None)):
     rows = db.get_all_borrowers(occupation=occupation)
     return [_attach_suggested_rate(r) for r in rows]
+
+
+@borrower_router.get("/borrowers/export")
+def export_borrowers_csv(occupation: Optional[str] = Query(default=None)):
+    rows = [_attach_suggested_rate(r) for r in db.get_all_borrowers(occupation=occupation)]
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "id", "name", "phone", "occupation", "state", "loan_amnt", "fico",
+        "dti", "emp_length", "eligible", "default_prob", "risk_level",
+        "status", "suggested_rate", "created_at",
+    ])
+    for r in rows:
+        writer.writerow([
+            r.get("id"), r.get("name"), r.get("phone"), r.get("occupation"),
+            r.get("state"), r.get("loan_amnt"), r.get("fico"), r.get("dti"),
+            r.get("emp_length"), r.get("eligible"), r.get("default_prob"),
+            r.get("risk_level"), r.get("status"), r.get("suggested_rate"),
+            r.get("created_at"),
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=borrowers_export.csv"},
+    )
 
 
 @borrower_router.get("/borrowers/{bid}")

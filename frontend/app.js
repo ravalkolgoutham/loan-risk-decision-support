@@ -324,6 +324,16 @@ function renderBorrowersTable() {
   }
 }
 
+function calcMonthlyEmi(loan, apr) {
+  const months = 36;
+  const r = Number(apr || 12.5) / 100 / 12;
+  if (r <= 0) {
+    return Math.round(Number(loan) / months);
+  }
+  const factor = Math.pow(1 + r, months);
+  return Math.round((Number(loan) * r * factor) / (factor - 1));
+}
+
 function renderBorrowerDetail(b) {
   const box = $("detail");
   box.style.display = "block";
@@ -354,7 +364,8 @@ function renderBorrowerDetail(b) {
   info.className = "muted";
   info.textContent = "Occupation: " + formatLabel(b.occ) + " | State: " + b.state + " | Phone: " + (b.phone || "N/A")
     + " | Loan: " + formatMoney(b.loan) + " | FICO: " + b.fico + " | DTI: " + b.dti + "% | Stage 1: "
-    + stage1Text + " | Suggested APR: " + b.rate.toFixed(2) + "%";
+    + stage1Text + " | Suggested APR: " + b.rate.toFixed(2) + "% | Est. EMI (36m): "
+    + formatMoney(calcMonthlyEmi(b.loan, b.rate)) + "/mo";
   box.appendChild(info);
 
   const riskLabel = document.createElement("p");
@@ -404,7 +415,14 @@ function renderBorrowerDetail(b) {
   delBtn.textContent = "Delete Borrower";
   delBtn.onclick = function () { deleteBorrower(b); };
 
+  const printBtn = document.createElement("button");
+  printBtn.type = "button";
+  printBtn.className = "btn small";
+  printBtn.textContent = "Print File";
+  printBtn.onclick = function () { window.print(); };
+
   actions.appendChild(editBtn);
+  actions.appendChild(printBtn);
   actions.appendChild(delBtn);
   box.appendChild(actions);
 
@@ -744,8 +762,9 @@ async function runWhatIf() {
   const out = $("wiResult");
   out.textContent = "Scoring...";
   try {
+    const loanVal = Number($("wiLoan").value);
     const res = await apiCall("POST", "/predict", {
-      loan_amnt: Number($("wiLoan").value),
+      loan_amnt: loanVal,
       fico: Number($("wiFico").value),
       dti: Number($("wiDti").value),
       emp_length: Number($("wiEmp").value),
@@ -755,7 +774,8 @@ async function runWhatIf() {
     const rate = res.suggested_int_rate || 12.5;
     out.textContent = "Stage 1: " + res.decision + " (" + formatPct(res.approval_probability)
       + ") | Stage 2 Risk: " + formatPct(res.default_probability) + " (" + res.risk_level
-      + ") | Suggested APR: " + rate + "%";
+      + ") | Suggested APR: " + rate + "% | Est. EMI (36m): "
+      + formatMoney(calcMonthlyEmi(loanVal, rate)) + "/mo";
   } catch (err) {
     out.textContent = "What-If prediction requires the live FastAPI backend.";
   }

@@ -360,9 +360,20 @@ nav {
 }
 
 .ledger-bar {
-  padding: 12px 20px 2px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 20px 6px;
   background: var(--surface-alt);
   border-bottom: 1px solid var(--border);
+}
+
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 /* Detail Card */
@@ -813,5 +824,29 @@ select:focus-visible {
   .container {
     padding-left: 14px;
     padding-right: 14px;
+  }
+}
+
+@media print {
+  .topbar,
+  .notice-banner,
+  .desk-rail,
+  .ledger-box,
+  .footer,
+  #toast,
+  #veil,
+  #slip,
+  #detail .pill-row,
+  #detail button,
+  #detail input {
+    display: none !important;
+  }
+  .desk-layout {
+    display: block;
+  }
+  .detail-card {
+    display: block !important;
+    box-shadow: none;
+    border: 1px solid #cbd5e1;
   }
 }
