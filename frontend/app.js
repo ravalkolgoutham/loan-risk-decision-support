@@ -374,6 +374,24 @@ function renderBorrowerDetail(b) {
   actions.className = "pill-row";
   actions.style.marginTop = "12px";
 
+  if (b.status !== "Approved") {
+    const approveBtn = document.createElement("button");
+    approveBtn.type = "button";
+    approveBtn.className = "btn primary small";
+    approveBtn.textContent = "Approve File";
+    approveBtn.onclick = function () { setBorrowerDecision(b, "Approved"); };
+    actions.appendChild(approveBtn);
+  }
+
+  if (b.status !== "Rejected") {
+    const rejectBtn = document.createElement("button");
+    rejectBtn.type = "button";
+    rejectBtn.className = "btn small danger";
+    rejectBtn.textContent = "Reject File";
+    rejectBtn.onclick = function () { setBorrowerDecision(b, "Rejected"); };
+    actions.appendChild(rejectBtn);
+  }
+
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.className = "btn small";
@@ -477,6 +495,53 @@ async function saveNote(bid, inputEl, listEl) {
     showToast("Note saved.");
   } catch (err) {
     showToast("Could not save note.");
+  }
+}
+
+async function setBorrowerDecision(b, newStatus) {
+  const noteText = "Officer decision updated to " + newStatus + " after review.";
+  if (storageMode === "offline") {
+    b.status = newStatus;
+    if (newStatus === "Approved") {
+      b.eligible = true;
+    }
+    if (!offlineNotes[b.id]) {
+      offlineNotes[b.id] = [];
+    }
+    offlineNotes[b.id].unshift({ note_text: noteText, created_at: "Offline session" });
+    renderOccupationButtons();
+    renderBorrowersTable();
+    renderBorrowerDetail(b);
+    showToast(b.name + " marked " + newStatus + ".");
+    return;
+  }
+
+  try {
+    let eligibleFlag = b.eligible;
+    if (newStatus === "Approved") {
+      eligibleFlag = true;
+    }
+    const updated = await apiCall("PUT", "/api/borrowers/" + b.id, {
+      name: b.name,
+      phone: b.phone || "",
+      occupation: b.occ,
+      loan_amnt: Math.round(b.loan),
+      fico: Math.round(b.fico),
+      dti: b.dti,
+      emp_length: b.emp,
+      state: b.state,
+      eligible: eligibleFlag,
+      default_prob: b.prob,
+      risk_level: b.level,
+      status: newStatus
+    });
+    await apiCall("POST", "/api/borrowers/" + b.id + "/notes", { note_text: noteText });
+    selectedId = b.id;
+    await loadBorrowers(false);
+    renderBorrowerDetail(fromApiRow(updated));
+    showToast(b.name + " marked " + newStatus + ".");
+  } catch (err) {
+    showToast("Could not update decision.");
   }
 }
 

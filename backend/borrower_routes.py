@@ -96,9 +96,9 @@ def normalize_occupation(occupation: Optional[str]) -> str:
 
 
 def derive_risk_level(default_prob: float) -> str:
-    if default_prob < 0.35:
+    if default_prob < 0.48:
         return "Low"
-    if default_prob < 0.60:
+    if default_prob < 0.56:
         return "Medium"
     return "High"
 
@@ -231,7 +231,7 @@ def edit_borrower(bid: int, b: BorrowerSchema):
     if b.risk_level is None:
         b.risk_level = derive_risk_level(float(b.default_prob))
     if b.status is None:
-        b.status = "Rejected" if not b.eligible else ("Review" if b.default_prob >= 0.35 else "Approved")
+        b.status = "Rejected" if not b.eligible else ("Review" if b.default_prob >= 0.48 else "Approved")
 
     row = db.update_borrower(bid, b)
     if not row:

@@ -75,6 +75,13 @@ try:
 except Exception:
     m2_pricing_ridge = None
 
+try:
+    m2_decision_threshold = float(joblib.load(os.path.join(MODELS_DIR, "stage2_decision_threshold.joblib")))
+except Exception:
+    m2_decision_threshold = 0.56
+
+REVIEW_CUTOFF = round(max(0.35, m2_decision_threshold - 0.08), 2)
+
 calc_cache = TTLCache(maxsize=100, ttl=300)
 
 
@@ -190,7 +197,7 @@ def predict_loan_internal(
     eligible = bool(s1["eligible"])
     prob = float(s2["default_probability"])
     risk_level = derive_risk_level(prob)
-    status = "Rejected" if not eligible else ("Review" if prob >= 0.35 else "Approved")
+    status = "Rejected" if not eligible else ("Review" if prob >= REVIEW_CUTOFF else "Approved")
     return {
         "eligible": eligible,
         "approval_probability": s1["approval_probability"],
@@ -356,7 +363,7 @@ def predict_repayment_risk(data: Stage2Request):
         return {
             "status": "success",
             "default_probability": round(prob, 4),
-            "risk_assessment": "High Risk (Default)" if prob >= 0.5 else "Low Risk (Will Pay)",
+            "risk_assessment": "High Risk (Default)" if prob >= m2_decision_threshold else "Low Risk (Will Pay)",
             "suggested_int_rate": suggested_rate,
         }
     except Exception as e:
